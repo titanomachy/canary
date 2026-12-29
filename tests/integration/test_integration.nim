@@ -1,7 +1,7 @@
 import nim_sqlite
 import std/[json, monotimes, net, options, os, osproc, streams, strutils,
             times, unittest]
-import ../../src/[common, notifier, process_runner, system_dns]
+import ../../src/[canary_contract, common, notifier, process_runner, system_dns]
 import ../../src/checks/[dnscheck, httpcheck, sslcheck, tcpcheck, udpcheck]
 import ../test_support
 
@@ -19,6 +19,23 @@ proc readState(dbPath: string, jobId: string): tuple[status: string,
   )
 
 suite "local HTTP and UDP checks":
+  test "both HTTP transports send exactly one default or custom User-Agent":
+    let defaultAgent = "Canary (Nim) - " & CanaryVersion & " - " & CanaryGitHash
+    for timing in [false, true]:
+      for (headers, expected) in [
+        ("", defaultAgent), ("user-agent: Monitor/1.0", "Monitor/1.0")
+      ]:
+        var server = startLocalServer(
+          "http-ok", ["--expected-user-agent=" & expected]
+        )
+        defer: server.stop()
+        let response = checkHttp(
+          "http://127.0.0.1:" & $server.port & "/health",
+          headers = headers, verboseTimings = timing
+        )
+        check response.isOk
+        server.waitForSuccess()
+
   test "HTTPS timeout bounds a stalled TLS handshake in both transports":
     for timing in [false, true]:
       var server = startLocalServer("tcp-silent", ["--delay-ms=700"])
@@ -427,7 +444,9 @@ suite "local DNS checks":
 
 suite "local webhook delivery":
   test "successful webhook delivery returns true":
-    var server = startLocalServer("webhook-ok")
+    var server = startLocalServer(
+      "webhook-ok", ["--expected-user-agent=" & CanaryUserAgent]
+    )
     defer: server.stop()
     check sendNotifications(
       @["http://127.0.0.1:" & $server.port & "/hook"], "Canary test", 1000

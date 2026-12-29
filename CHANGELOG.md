@@ -4,6 +4,15 @@ All notable changes to Canary are documented in this file.
 
 ## Unreleased
 
+## [0.1.6] - 2026-12-29
+
+### Changed
+
+- HTTP checks and notifications now identify Canary with its version and
+  short Git commit hash in the default `User-Agent` header. Builds from source
+  archives without Git metadata use `unknown` for the hash. Custom `User-Agent`
+  headers still take precedence for HTTP checks.
+
 ## [0.1.5] - 2026-11-10
 
 ### Fixed

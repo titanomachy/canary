@@ -89,6 +89,12 @@ canary http https://api.example.test/health \
 | `--maxRedirects` | `5` | Maximum followed redirects. |
 | `--verbose`, `--timing` | false | Include libcurl transport phase timings. |
 
+HTTP checks and notifications send `User-Agent: Canary (Nim) - <version> - <git hash>`.
+Canary embeds its version and the short commit hash from `git rev-parse --short HEAD`
+at compile time. If Git or the checkout metadata is unavailable, the hash is
+`unknown`. To override the header for an HTTP check, use
+`--headers 'User-Agent: MyMonitor/1.0'`.
+
 All configured assertions must pass. `statusRange` accepts values such as
 `204`, `200-299`, `2xx`, or `2xx,304`. JSON values are compared as exact plain
 scalar text; for example `replicas.0.healthy=true`.

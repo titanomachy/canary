@@ -1,6 +1,6 @@
 import nim_sqlite
 import std/[httpclient, json, options, os, strutils, times, uri]
-import common
+import canary_contract, common
 
 const
   OutboxLeaseSeconds = 300'i64
@@ -74,7 +74,7 @@ proc sendSingleNotification(notifyUrl: string, message: string,
   if trimmed.len == 0:
     return true
 
-  let client = newHttpClient(timeout = timeoutMs)
+  let client = newHttpClient(userAgent = CanaryUserAgent, timeout = timeoutMs)
   try:
     let parsed = parseUri(trimmed)
     var response: Response

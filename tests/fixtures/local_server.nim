@@ -12,9 +12,10 @@ proc fixtureSocket(ipv6: bool, sockType: SockType = SOCK_STREAM,
   let domain = if ipv6: AF_INET6 else: AF_INET
   newSocket(domain, sockType, protocol)
 
-proc readHttpRequest(client: Socket): string =
+proc readHttpRequest(client: Socket, expectedUserAgent = ""): string =
   result = client.recvLine(2000) & "\n"
   var contentLength = 0
+  var userAgents: seq[string]
   while true:
     let line = client.recvLine(2000)
     if line.len == 0 or line == "\r\n" or line == "\n":
@@ -22,10 +23,14 @@ proc readHttpRequest(client: Socket): string =
     result.add(line & "\n")
     if line.toLowerAscii().startsWith("content-length:"):
       contentLength = parseInt(line.split(":", 1)[1].strip())
+    elif line.toLowerAscii().startsWith("user-agent:"):
+      userAgents.add(line.split(":", 1)[1].strip())
+  if expectedUserAgent.len > 0 and userAgents != @[expectedUserAgent]:
+    quit("Unexpected User-Agent headers: " & $userAgents, 1)
   if contentLength > 0:
     result.add(client.recv(contentLength, 2000))
 
-proc serveHttp(mode: string, delayMs: int, ipv6: bool) =
+proc serveHttp(mode: string, delayMs: int, ipv6: bool, expectedUserAgent: string) =
   let server = fixtureSocket(ipv6)
   defer: server.close()
   server.setSockOpt(OptReuseAddr, true)
@@ -36,7 +41,7 @@ proc serveHttp(mode: string, delayMs: int, ipv6: bool) =
   var client: owned(Socket)
   server.accept(client)
   defer: client.close()
-  let request = readHttpRequest(client)
+  let request = readHttpRequest(client, expectedUserAgent)
   if delayMs > 0:
     sleep(delayMs)
 
@@ -279,7 +284,8 @@ proc usage() {.noreturn.} =
     "usage: local_server <http-ok|http-json|http-missing|webhook-ok|" &
     "webhook-fail|webhook-slow|http-redirect|tcp-banner|tcp-request|tcp-split|tcp-silent|" &
     "udp-echo|dns|tls|https-ok> [--delay-ms=N] [--response=TEXT] " &
-    "[--hold-ms=N] [--expected-request=TEXT] [--cert=PATH] [--key=PATH] [--ipv6]"
+    "[--hold-ms=N] [--expected-request=TEXT] [--expected-user-agent=TEXT] " &
+    "[--cert=PATH] [--key=PATH] [--ipv6]"
   )
   quit(2)
 
@@ -289,6 +295,7 @@ when isMainModule:
   var holdMs = 0
   var response = "pong"
   var expectedRequest = "PING\r\n"
+  var expectedUserAgent = ""
   var certFile = ""
   var keyFile = ""
   var ipv6 = false
@@ -305,6 +312,7 @@ when isMainModule:
       of "hold-ms": holdMs = parseInt(value)
       of "response": response = value
       of "expected-request": expectedRequest = value
+      of "expected-user-agent": expectedUserAgent = value
       of "cert": certFile = value
       of "key": keyFile = value
       of "ipv6": ipv6 = true
@@ -328,6 +336,6 @@ when isMainModule:
     "http-ok", "http-json", "http-missing", "webhook-ok", "webhook-fail",
     "webhook-slow"
   ]:
-    serveHttp(mode, delayMs, ipv6)
+    serveHttp(mode, delayMs, ipv6, expectedUserAgent)
   else:
     usage()

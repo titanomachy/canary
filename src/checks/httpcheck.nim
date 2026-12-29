@@ -1,5 +1,5 @@
 import std/[httpclient, json, monotimes, net, re, strutils]
-import ../[common, input_contract]
+import ../[canary_contract, common, input_contract]
 import http_timing
 import http_transport
 
@@ -131,6 +131,8 @@ proc checkHttp*(url: string,
 
   try:
     let customHeaders = parseCustomHeaders(headers)
+    if not customHeaders.hasKey("User-Agent"):
+      customHeaders["User-Agent"] = CanaryUserAgent
     let httpVerb = stringToHttpMethod(methodStr)
     var responseBody: string
     var responseStatus: string
