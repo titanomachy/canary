@@ -14,7 +14,8 @@ concurrency:
 jobs:
   linux:
     name: Linux / Nim 2.2.10
-    runs-on: ubuntu-latest
+    # Nim's std/re needs libpcre3, which Ubuntu 26.04 no longer packages.
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
 
     steps:
@@ -66,15 +67,23 @@ jobs:
           install: >-
             mingw-w64-x86_64-curl
             mingw-w64-x86_64-openssl
-            mingw-w64-x86_64-pcre
+            tar zstd
+
+      # MSYS2 removed PCRE 8 from its package index. Nim's std/re needs this ABI.
+      - name: Extract the archived PCRE runtime
+        shell: msys2 {0}
+        run: |
+          set -e
+          curl -fsSL --retry 3 -o pcre.pkg.tar.zst https://repo.msys2.org/mingw/mingw64/mingw-w64-x86_64-pcre-8.45-2-any.pkg.tar.zst
+          echo '5f9bf98032048e2e010d3adeceef8ab8bcd30a86b5545e6bc8f099527ce06d4b  pcre.pkg.tar.zst' | sha256sum -c -
+          mkdir -p build
+          tar -xOf pcre.pkg.tar.zst mingw64/bin/libpcre-1.dll > build/pcre64.dll
 
       - name: Expose runtime DLLs
         shell: pwsh
         run: |
           $runtimeBin = Join-Path '${{ steps.msys2.outputs.msys2-location }}' 'mingw64\bin'
           $runtimeBin | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
-          New-Item -ItemType Directory -Force build | Out-Null
-          Copy-Item (Join-Path $runtimeBin 'libpcre-1.dll') 'build\pcre64.dll'
 
       - name: Install Nim
         uses: jiro4989/setup-nim-action@v2
